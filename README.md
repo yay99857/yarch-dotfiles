@@ -50,7 +50,7 @@ Every time you switch themes (`SUPER+T`, `yarch theme set <name>`, or `ytheme se
 | **tmux** | `~/.local/state/yarch/tmux/theme.conf` | Yes (`tmux source-file`) |
 | **Neovim** | `colors/yarch.lua` (reads `theme.json`) | Yes (`SIGUSR1`) |
 | **Herdr** | `~/.config/herdr-app/themes/yarch.json` | Yes (Herdr live theme) |
-| **VS Code** | `~/.vscode/extensions/yarch-theme/` (`Yarch`) | Re-select / reload window after theme switch |
+| **VS Code** | `~/.vscode/extensions/yarch.yarch-theme-1.0.0/` (all 18 `Yarch: <name>` themes) | Yes (instant live switch via `settings.json`, no Reload Window) |
 | **lazygit** | `~/.local/state/yarch/lazygit/theme.yml` | On launch via `LG_CONFIG_FILE` |
 | **git-delta** | `~/.local/state/yarch/delta/theme.gitconfig` | Automatic via `~/.gitconfig` include |
 | **fzf** | `~/.local/state/yarch/fzf/colors.{fish,sh}` | Next shell or `ytheme` |

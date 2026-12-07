@@ -7,7 +7,8 @@ Generates theme files for:
   - delta     (~/.local/state/yarch/delta/theme.gitconfig)
   - fzf       (~/.local/state/yarch/fzf/colors.fish & colors.sh)
   - herdr-app (~/.config/herdr-app/themes/yarch.json)
-  - vscode    (~/.vscode/extensions/yarch-theme/)
+  - vscode    (~/.vscode/extensions/yarch.yarch-theme-1.0.0/ with ALL Yarch themes
+               + live workbench.colorTheme switch in settings.json — instant, no reload!)
 
 And hot-reloads running tmux and Neovim instances.
 Invoked by the Yarch hook: ~/.config/yarch/hooks/post-apply.d/10-dotfiles-theme
@@ -21,14 +22,17 @@ import os
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 HOME = Path.home()
 XDG_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+XDG_DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local" / "share")
 XDG_STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local" / "state")
 YARCH_STATE = Path(os.environ.get("YARCH_STATE_DIR") or XDG_STATE / "yarch")
 THEME_JSON = YARCH_STATE / "theme.json"
 HERDR_DIR = XDG_CONFIG / "herdr-app"
+VSCODE_SETTINGS = XDG_CONFIG / "Code" / "User" / "settings.json"
 VSCODE_EXTENSIONS_ROOT = HOME / ".vscode" / "extensions"
 VSCODE_EXT_REL = "yarch.yarch-theme-1.0.0"
 VSCODE_EXT_DIR = VSCODE_EXTENSIONS_ROOT / VSCODE_EXT_REL
@@ -58,6 +62,13 @@ def with_alpha(hex_color: str, alpha_hex: str) -> str:
     return hex_color[:7] + alpha_hex
 
 
+def deep_merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
 def write_atomic(path: Path, content: str) -> bool:
     if path.is_file():
         try:
@@ -76,6 +87,81 @@ def load_theme() -> dict:
     if not THEME_JSON.is_file():
         raise FileNotFoundError(f"Yarch theme state not found: {THEME_JSON}")
     return json.loads(THEME_JSON.read_text(encoding="utf-8"))
+
+
+def yarch_theme_dirs() -> list[Path]:
+    dirs: list[Path] = [XDG_CONFIG / "yarch" / "themes"]
+    if os.environ.get("YARCH_PATH"):
+        dirs.append(Path(os.environ["YARCH_PATH"]) / "themes")
+    dirs.append(XDG_DATA / "yarch" / "themes")
+    dirs.append(Path("/usr/share/yarch/themes"))
+    # Deduplicate while preserving priority order
+    out: list[Path] = []
+    seen: set[Path] = set()
+    for d in dirs:
+        if d.is_dir():
+            r = d.resolve()
+            if r not in seen:
+                seen.add(r)
+                out.append(d)
+    return out
+
+
+def load_all_yarch_themes(active: dict) -> dict[str, dict]:
+    """Load all installed Yarch themes (resolving `base` inheritance), plus the active theme."""
+    dirs = yarch_theme_dirs()
+    manifest_map: dict[str, Path] = {}
+    for base_dir in dirs:
+        for child in sorted(base_dir.iterdir()):
+            manifest = child / "theme.toml"
+            if manifest.is_file() and child.name not in manifest_map:
+                manifest_map[child.name] = manifest
+
+    cache: dict[str, dict] = {}
+
+    def resolve_theme(name: str, seen: tuple[str, ...] = ()) -> dict | None:
+        if name in cache:
+            return cache[name]
+        manifest = manifest_map.get(name)
+        if not manifest or name in seen:
+            return None
+        try:
+            own = tomllib.loads(manifest.read_text(encoding="utf-8"))
+        except Exception:
+            return None
+        inherited: dict = {}
+        base_name = own.get("base")
+        if base_name:
+            base_data = resolve_theme(base_name, seen + (name,))
+            if base_data:
+                inherited = {
+                    "scheme": base_data.get("scheme", "dark"),
+                    "colors": dict(base_data.get("colors", {})),
+                    "terminal": dict(base_data.get("terminal", {})),
+                }
+        merged = deep_merge(inherited, own)
+        colors = dict(merged.get("colors", {}))
+        required = ("bg", "bg_alt", "view", "border", "text", "text_dim", "text_faint", "text_bright", "accent", "on_accent", "warn", "error", "ok")
+        if not all(k in colors for k in required):
+            return None
+        data = {
+            "name": name,
+            "scheme": merged.get("scheme", "dark"),
+            "colors": colors,
+            "terminal": dict(merged.get("terminal", {})),
+        }
+        cache[name] = data
+        return data
+
+    themes: dict[str, dict] = {}
+    for name in sorted(manifest_map):
+        t = resolve_theme(name)
+        if t:
+            themes[name] = t
+
+    active_name = active.get("name", "yarch")
+    themes[active_name] = active
+    return themes
 
 
 def ansi_palette(theme: dict) -> list[str]:
@@ -312,26 +398,30 @@ def gen_herdr(theme: dict) -> str:
     return json.dumps(payload, indent=2) + "\n"
 
 
-def gen_vscode_manifest(theme: dict) -> str:
-    is_light = theme.get("scheme") == "light"
+def gen_vscode_manifest(all_themes: dict[str, dict]) -> str:
+    contributes = []
+    for name in sorted(all_themes):
+        t = all_themes[name]
+        is_light = t.get("scheme") == "light"
+        label = f"Yarch: {name}"
+        contributes.append(
+            {
+                "id": label,
+                "label": label,
+                "uiTheme": "vs" if is_light else "vs-dark",
+                "path": f"./themes/{name}.json",
+            }
+        )
+
     manifest = {
         "name": "yarch-theme",
-        "displayName": "Yarch Dynamic Theme",
-        "description": "Auto-synced VS Code color theme following the active Yarch desktop theme",
+        "displayName": "Yarch Themes",
+        "description": "All Yarch desktop themes synced automatically for instant live switching in VS Code",
         "version": "1.0.0",
         "publisher": "yarch",
         "engines": {"vscode": "^1.80.0"},
         "categories": ["Themes"],
-        "contributes": {
-            "themes": [
-                {
-                    "id": "Yarch",
-                    "label": "Yarch",
-                    "uiTheme": "vs" if is_light else "vs-dark",
-                    "path": "./themes/yarch-color-theme.json",
-                }
-            ]
-        },
+        "contributes": {"themes": contributes},
     }
     return json.dumps(manifest, indent=2) + "\n"
 
@@ -373,7 +463,6 @@ def gen_vscode_theme(theme: dict) -> str:
     list_sel = blend(sidebar_bg, accent, 0.22 if not is_light else 0.18)
 
     colors = {
-        # Base & Focus
         "focusBorder": accent,
         "foreground": fg,
         "disabledForeground": faint,
@@ -383,7 +472,6 @@ def gen_vscode_theme(theme: dict) -> str:
         "errorForeground": err_col,
         "icon.foreground": dim,
 
-        # Window / Title / Activity / SideBar
         "titleBar.activeBackground": sidebar_bg,
         "titleBar.activeForeground": fg,
         "titleBar.inactiveBackground": sidebar_bg,
@@ -404,7 +492,6 @@ def gen_vscode_theme(theme: dict) -> str:
         "sideBarSectionHeader.foreground": fg,
         "sideBarSectionHeader.border": border,
 
-        # Lists & Trees
         "list.activeSelectionBackground": list_sel,
         "list.activeSelectionForeground": bright,
         "list.inactiveSelectionBackground": alt_bg,
@@ -415,7 +502,6 @@ def gen_vscode_theme(theme: dict) -> str:
         "list.errorForeground": err_col,
         "list.warningForeground": warn_col,
 
-        # Tabs & Editor Groups
         "editorGroup.border": border,
         "editorGroupHeader.tabsBackground": sidebar_bg,
         "editorGroupHeader.tabsBorder": border,
@@ -427,7 +513,6 @@ def gen_vscode_theme(theme: dict) -> str:
         "tab.border": border,
         "tab.hoverBackground": alt_bg,
 
-        # Editor
         "editor.background": bg,
         "editor.foreground": fg,
         "editorLineNumber.foreground": faint,
@@ -457,7 +542,6 @@ def gen_vscode_theme(theme: dict) -> str:
         "editorHoverWidget.background": view_bg,
         "editorHoverWidget.border": border,
 
-        # Gutter & Diffs
         "editorGutter.addedBackground": ok_col,
         "editorGutter.modifiedBackground": blue,
         "editorGutter.deletedBackground": err_col,
@@ -472,13 +556,11 @@ def gen_vscode_theme(theme: dict) -> str:
         "gitDecoration.ignoredResourceForeground": faint,
         "gitDecoration.conflictingResourceForeground": warn_col,
 
-        # Diagnostics
         "editorError.foreground": err_col,
         "editorWarning.foreground": warn_col,
         "editorInfo.foreground": blue,
         "editorHint.foreground": cyan,
 
-        # Inputs, Buttons, Badges, QuickInput
         "input.background": view_bg,
         "input.foreground": fg,
         "input.border": border,
@@ -498,7 +580,6 @@ def gen_vscode_theme(theme: dict) -> str:
         "quickInputList.focusBackground": list_sel,
         "quickInputList.focusForeground": bright,
 
-        # Panel & Status Bar
         "panel.background": sidebar_bg,
         "panel.border": border,
         "panelTitle.activeBorder": accent,
@@ -513,7 +594,6 @@ def gen_vscode_theme(theme: dict) -> str:
         "statusBarItem.remoteBackground": accent,
         "statusBarItem.remoteForeground": on_accent,
 
-        # Integrated Terminal (16 ANSI colors synced to Yarch)
         "terminal.background": bg,
         "terminal.foreground": fg,
         "terminalCursor.foreground": term.get("cursor", accent),
@@ -535,7 +615,6 @@ def gen_vscode_theme(theme: dict) -> str:
         "terminal.ansiBrightCyan": ansi[14],
         "terminal.ansiBrightWhite": ansi[15],
 
-        # Scrollbar
         "scrollbarSlider.background": with_alpha(border, "88"),
         "scrollbarSlider.hoverBackground": with_alpha(dim, "99"),
         "scrollbarSlider.activeBackground": with_alpha(accent, "bb"),
@@ -567,7 +646,7 @@ def gen_vscode_theme(theme: dict) -> str:
 
     payload = {
         "$schema": "vscode://schemas/color-theme",
-        "name": f"Yarch ({name})",
+        "name": f"Yarch: {name}",
         "type": "light" if is_light else "dark",
         "semanticHighlighting": True,
         "colors": colors,
@@ -638,6 +717,25 @@ def register_vscode_extension() -> None:
         write_atomic(ext_json, json.dumps(entries, indent=2) + "\n")
 
 
+def sync_vscode_active_theme(active_name: str) -> None:
+    """Update workbench.colorTheme in VS Code settings.json for instant live reload (no Reload Window!)."""
+    if not VSCODE_SETTINGS.is_file():
+        return
+    try:
+        data = json.loads(VSCODE_SETTINGS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict):
+        return
+
+    current = data.get("workbench.colorTheme")
+    target = f"Yarch: {active_name}"
+    if current is None or (isinstance(current, str) and current.startswith("Yarch")):
+        if current != target:
+            data["workbench.colorTheme"] = target
+            write_atomic(VSCODE_SETTINGS, json.dumps(data, indent=2) + "\n")
+
+
 def ensure_herdr_setting(force: bool = False) -> None:
     if not HERDR_DIR.is_dir():
         return
@@ -687,9 +785,18 @@ def main() -> int:
         ensure_herdr_setting(force=args.set_herdr_theme)
 
     if shutil.which("code") or (HOME / ".vscode").is_dir():
-        write_atomic(VSCODE_EXT_DIR / "package.json", gen_vscode_manifest(theme))
-        write_atomic(VSCODE_EXT_DIR / "themes" / "yarch-color-theme.json", gen_vscode_theme(theme))
+        all_themes = load_all_yarch_themes(theme)
+        themes_dir = VSCODE_EXT_DIR / "themes"
+        themes_dir.mkdir(parents=True, exist_ok=True)
+        # Clean legacy single-theme filename if present
+        legacy_file = themes_dir / "yarch-color-theme.json"
+        if legacy_file.is_file():
+            legacy_file.unlink()
+        for name, t in all_themes.items():
+            write_atomic(themes_dir / f"{name}.json", gen_vscode_theme(t))
+        write_atomic(VSCODE_EXT_DIR / "package.json", gen_vscode_manifest(all_themes))
         register_vscode_extension()
+        sync_vscode_active_theme(theme.get("name", "minimal"))
 
     if not args.no_reload:
         live_reload()

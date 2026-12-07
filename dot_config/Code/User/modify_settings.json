@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Chezmoi modify_ script for ~/.config/Code/User/settings.json.
+
+Applies curated VS Code defaults while preserving the live Yarch theme name
+(updated dynamically by yarch-dotfiles-theme) and any user tweaks made in VS Code UI.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+XDG_STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local" / "state")
+YARCH_STATE = Path(os.environ.get("YARCH_STATE_DIR") or XDG_STATE / "yarch")
+
+
+def active_yarch_theme() -> str:
+    theme_json = YARCH_STATE / "theme.json"
+    if theme_json.is_file():
+        try:
+            name = json.loads(theme_json.read_text(encoding="utf-8")).get("name")
+            if name:
+                return f"Yarch: {name}"
+        except (OSError, ValueError):
+            pass
+    return "Yarch: minimal"
+
+
+DEFAULTS = {
+    "workbench.startupEditor": "none",
+    "workbench.tree.indent": 14,
+    "workbench.editor.enablePreview": True,
+    "window.menuBarVisibility": "toggle",
+    "window.titleBarStyle": "custom",
+    "window.commandCenter": True,
+    "editor.fontFamily": "'IBM Plex Mono', monospace",
+    "editor.fontSize": 13,
+    "editor.fontLigatures": False,
+    "editor.lineHeight": 1.45,
+    "editor.tabSize": 2,
+    "editor.minimap.enabled": False,
+    "editor.renderWhitespace": "boundary",
+    "editor.bracketPairColorization.enabled": True,
+    "editor.guides.bracketPairs": "active",
+    "editor.smoothScrolling": True,
+    "editor.cursorSmoothCaretAnimation": "on",
+    "editor.formatOnSave": False,
+    "editor.linkedEditing": True,
+    "breadcrumbs.enabled": True,
+    "files.autoSave": "onFocusChange",
+    "files.trimTrailingWhitespace": False,
+    "files.exclude": {
+        "**/.git": True,
+        "**/.gradle": True,
+        "**/__pycache__": True,
+    },
+    "search.exclude": {
+        "**/node_modules": True,
+        "**/target": True,
+        "**/build": True,
+        "**/.gradle": True,
+        "**/*.lock": True,
+    },
+    "terminal.integrated.defaultProfile.linux": "fish",
+    "terminal.integrated.fontFamily": "'IBM Plex Mono', monospace",
+    "terminal.integrated.fontSize": 12.5,
+    "terminal.integrated.scrollback": 20000,
+    "terminal.integrated.gpuAcceleration": "auto",
+    "git.autofetch": True,
+    "git.confirmSync": False,
+    "git.enableSmartCommit": True,
+    "diffEditor.ignoreTrimWhitespace": False,
+    "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx2G -Xms256m",
+    "java.import.gradle.enabled": True,
+    "java.eclipse.downloadSources": True,
+    "java.maven.downloadSources": True,
+    "java.inlayHints.parameterNames.enabled": "literals",
+    "java.saveActions.organizeImports": False,
+    "[java]": {
+        "editor.tabSize": 4,
+    },
+    "telemetry.telemetryLevel": "off",
+}
+
+
+def main() -> int:
+    raw = sys.stdin.read().strip()
+    try:
+        current = json.loads(raw) if raw else {}
+        if not isinstance(current, dict):
+            current = {}
+    except ValueError:
+        current = {}
+
+    merged = dict(current)
+    for k, v in DEFAULTS.items():
+        merged.setdefault(k, v)
+
+    theme = merged.get("workbench.colorTheme")
+    if not isinstance(theme, str) or theme == "Yarch" or not theme.strip():
+        merged["workbench.colorTheme"] = active_yarch_theme()
+
+    sys.stdout.write(json.dumps(merged, indent=2) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
