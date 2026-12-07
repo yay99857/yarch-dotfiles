@@ -29,7 +29,9 @@ XDG_STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local" / "state")
 YARCH_STATE = Path(os.environ.get("YARCH_STATE_DIR") or XDG_STATE / "yarch")
 THEME_JSON = YARCH_STATE / "theme.json"
 HERDR_DIR = XDG_CONFIG / "herdr-app"
-VSCODE_EXT_DIR = HOME / ".vscode" / "extensions" / "yarch-theme"
+VSCODE_EXTENSIONS_ROOT = HOME / ".vscode" / "extensions"
+VSCODE_EXT_REL = "yarch.yarch-theme-1.0.0"
+VSCODE_EXT_DIR = VSCODE_EXTENSIONS_ROOT / VSCODE_EXT_REL
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:
@@ -588,6 +590,54 @@ def gen_vscode_theme(theme: dict) -> str:
     return json.dumps(payload, indent=2) + "\n"
 
 
+def register_vscode_extension() -> None:
+    """Register yarch.yarch-theme in ~/.vscode/extensions/extensions.json so VS Code loads it."""
+    legacy_dir = VSCODE_EXTENSIONS_ROOT / "yarch-theme"
+    if legacy_dir.is_dir():
+        shutil.rmtree(legacy_dir, ignore_errors=True)
+
+    ext_json = VSCODE_EXTENSIONS_ROOT / "extensions.json"
+    entries: list[dict] = []
+    if ext_json.is_file():
+        try:
+            loaded = json.loads(ext_json.read_text(encoding="utf-8"))
+            if isinstance(loaded, list):
+                entries = loaded
+        except (OSError, ValueError):
+            entries = []
+
+    target_entry = {
+        "identifier": {"id": "yarch.yarch-theme"},
+        "version": "1.0.0",
+        "location": {
+            "$mid": 1,
+            "path": str(VSCODE_EXT_DIR),
+            "scheme": "file",
+        },
+        "relativeLocation": VSCODE_EXT_REL,
+        "metadata": {
+            "installedTimestamp": 1700000000000,
+            "pinned": False,
+            "source": "vsix",
+        },
+    }
+
+    updated = False
+    for idx, item in enumerate(entries):
+        ident = (item.get("identifier") or {}).get("id", "").lower()
+        if ident == "yarch.yarch-theme":
+            if item.get("relativeLocation") != VSCODE_EXT_REL or (item.get("location") or {}).get("path") != str(VSCODE_EXT_DIR):
+                entries[idx] = target_entry
+                updated = True
+            break
+    else:
+        entries.append(target_entry)
+        updated = True
+
+    if updated or not ext_json.is_file():
+        write_atomic(ext_json, json.dumps(entries, indent=2) + "\n")
+
+
 def ensure_herdr_setting(force: bool = False) -> None:
     if not HERDR_DIR.is_dir():
         return
@@ -639,6 +689,7 @@ def main() -> int:
     if shutil.which("code") or (HOME / ".vscode").is_dir():
         write_atomic(VSCODE_EXT_DIR / "package.json", gen_vscode_manifest(theme))
         write_atomic(VSCODE_EXT_DIR / "themes" / "yarch-color-theme.json", gen_vscode_theme(theme))
+        register_vscode_extension()
 
     if not args.no_reload:
         live_reload()
