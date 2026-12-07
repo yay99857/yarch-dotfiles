@@ -2,8 +2,8 @@
 
 Personal dotfiles in **Chezmoi** format built natively for **Yarch** (`yarch dotfiles <url>` and the Yarch installer).
 
-Includes a full terminal-first development environment synced **live** with all 18 **Yarch themes** (dark & light):
-**`tmux`** · **`Neovim` (+ `nvim-jdtls` / LSP)** · **`Claude Code`** · **`Antigravity (agy)`** · **`Herdr`** · **`lazygit`** · **`git-delta`** · **`ripgrep`** · **`fzf`** · **`Fish`**.
+Includes a full development environment synced **live** with all 18 **Yarch themes** (dark & light):
+**`VS Code`** · **`tmux`** · **`Neovim` (+ `nvim-jdtls` / LSP)** · **`Claude Code`** · **`Antigravity (agy)`** · **`Herdr`** · **`lazygit`** · **`git-delta`** · **`ripgrep`** · **`fzf`** · **`Fish`**.
 
 ---
 
@@ -50,6 +50,7 @@ Every time you switch themes (`SUPER+T`, `yarch theme set <name>`, or `ytheme se
 | **tmux** | `~/.local/state/yarch/tmux/theme.conf` | Yes (`tmux source-file`) |
 | **Neovim** | `colors/yarch.lua` (reads `theme.json`) | Yes (`SIGUSR1`) |
 | **Herdr** | `~/.config/herdr-app/themes/yarch.json` | Yes (Herdr live theme) |
+| **VS Code** | `~/.vscode/extensions/yarch-theme/` (`Yarch`) | Re-select / reload window after theme switch |
 | **lazygit** | `~/.local/state/yarch/lazygit/theme.yml` | On launch via `LG_CONFIG_FILE` |
 | **git-delta** | `~/.local/state/yarch/delta/theme.gitconfig` | Automatic via `~/.gitconfig` include |
 | **fzf** | `~/.local/state/yarch/fzf/colors.{fish,sh}` | Next shell or `ytheme` |
