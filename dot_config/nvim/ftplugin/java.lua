@@ -71,22 +71,9 @@ end
 
 local jdks = discover_jdks()
 
--- Pick JDK 21 first (ideal for JDTLS), then highest >= 21, then whatever is available
-local server_jdk = nil
-for _, j in ipairs(jdks) do
-  if j.major == 21 then
-    server_jdk = j.path
-    break
-  end
-end
-if not server_jdk then
-  table.sort(jdks, function(a, b) return a.major > b.major end)
-  if jdks[1] and jdks[1].major >= 21 then
-    server_jdk = jdks[1].path
-  elseif jdks[1] then
-    server_jdk = jdks[1].path
-  end
-end
+-- Pick the newest installed JDK (modern Eclipse JDTLS requires Java 25+; older versions need 21+)
+table.sort(jdks, function(a, b) return a.major > b.major end)
+local server_jdk = jdks[1] and jdks[1].path or nil
 
 local runtimes = {}
 local runtime_seen = {}
