@@ -1,0 +1,51 @@
+# ============================================================================
+# lazygit/config.yml — Clean Terminal UI + /usr/bin/delta + Yarch Theme
+# Theme colors are layered automatically from:
+#   ~/.local/state/yarch/lazygit/theme.yml  (via LG_CONFIG_FILE)
+# ============================================================================
+
+gui:
+  nerdFontsVersion: ""
+  border: rounded
+  showFileTree: true
+  showRandomTip: false
+  showCommandLog: false
+  showBottomLine: true
+  scrollHeight: 4
+  mouseEvents: true
+  sidePanelWidth: 0.30
+  expandFocusedSidePanel: true
+  mainPanelSplitMode: flexible
+  filterMode: fuzzy
+  timeFormat: "02 Jan 15:04"
+  shortTimeFormat: "15:04"
+git:
+  diffRenderers:
+    - colorArg: always
+      command: /usr/bin/delta --paging=never
+  autoFetch: true
+  autoRefresh: true
+  fetchAll: true
+  parseEmoji: false
+  commit:
+    signOff: false
+  merging:
+    manualCommit: false
+    args: ""
+os:
+  editPreset: nvim
+  copyToClipboardCmd: "wl-copy"
+confirmOnQuit: false
+quitOnTopLevelReturn: false
+disableStartupPopups: true
+customCommands:
+  - key: "R"
+    context: "files"
+    description: "Review git diff with Claude Code"
+    command: "claude 'Faça um code review enxuto e objetivo do git diff atual (staged e unstaged). Foque em bugs, edge cases e regressões.'"
+    output: terminal
+  - key: "G"
+    context: "files"
+    description: "Review git diff with Antigravity (agy)"
+    command: "agy 'Faça um code review enxuto e objetivo do git diff atual (staged e unstaged). Foque em bugs, edge cases e regressões.'"
+    output: terminal

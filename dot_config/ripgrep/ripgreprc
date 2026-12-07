@@ -1,0 +1,23 @@
+# ============================================================================
+# ripgreprc — Fast, clean code search defaults (used by rg, fzf, Neovim)
+# Loaded via RIPGREP_CONFIG_PATH=~/.config/ripgrep/ripgreprc
+# ============================================================================
+
+--smart-case
+--hidden
+--max-columns=240
+--max-columns-preview
+
+# Exclude noisy directories and lockfiles by default
+--glob=!.git/*
+--glob=!node_modules/*
+--glob=!target/*
+--glob=!build/*
+--glob=!.gradle/*
+--glob=!dist/*
+--glob=!.next/*
+--glob=!.cache/*
+--glob=!*.lock
+--glob=!package-lock.json
+--glob=!*.min.js
+--glob=!*.min.css

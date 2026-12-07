@@ -1,0 +1,5 @@
+# Personal tmux overrides (untracked). Copy to ~/.config/tmux/tmux.local.conf
+# Examples:
+#   set -g status-position bottom
+#   set -g prefix C-b
+#   set -g mouse off

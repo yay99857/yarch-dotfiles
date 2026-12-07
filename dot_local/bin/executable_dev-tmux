@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Open or attach a standardized tmux dev workspace for a project:
+#   Window 1 [code]: nvim (left 65%) + AI agent CLI (right 35%: claude | agy | shell)
+#   Window 2 [ops]:  build/test shell (top) + lazygit (bottom)
+#
+# Usage: dev-tmux [dir] [claude|agy|shell]
+
+set -euo pipefail
+
+DIR="${1:-$PWD}"
+AGENT="${2:-${DEV_DEFAULT_AGENT:-claude}}"
+
+if [[ ! -d "$DIR" ]]; then
+  echo "dev-tmux: directory not found: $DIR" >&2
+  exit 1
+fi
+
+DIR="$(cd "$DIR" && pwd)"
+NAME="$(basename "$DIR" | tr '.:/ ' '----')"
+LG_CFG="$HOME/.config/lazygit/config.yml,$HOME/.local/state/yarch/lazygit/theme.yml"
+
+if ! tmux has-session -t "=$NAME" 2>/dev/null; then
+  # Window 1: code (nvim + AI CLI)
+  tmux new-session -d -s "$NAME" -n "code" -c "$DIR"
+  tmux send-keys -t "=$NAME:code.1" "nvim ." C-m
+
+  tmux split-window -h -p 35 -t "=$NAME:code" -c "$DIR"
+  case "$AGENT" in
+    claude|agy)
+      if command -v "$AGENT" >/dev/null 2>&1; then
+        tmux send-keys -t "=$NAME:code.2" "$AGENT" C-m
+      fi
+      ;;
+    shell|none) ;;
+    *)
+      tmux send-keys -t "=$NAME:code.2" "$AGENT" C-m
+      ;;
+  esac
+
+  # Window 2: ops (shell + lazygit)
+  tmux new-window -t "=$NAME" -n "ops" -c "$DIR"
+  tmux split-window -v -p 65 -t "=$NAME:ops" -c "$DIR"
+  tmux send-keys -t "=$NAME:ops.2" "LG_CONFIG_FILE='$LG_CFG' lazygit" C-m
+
+  # Focus editor in window 1
+  tmux select-window -t "=$NAME:code"
+  tmux select-pane -t "=$NAME:code.1"
+fi
+
+if [[ -n "${TMUX:-}" ]]; then
+  exec tmux switch-client -t "=$NAME"
+else
+  exec tmux attach-session -t "=$NAME"
+fi

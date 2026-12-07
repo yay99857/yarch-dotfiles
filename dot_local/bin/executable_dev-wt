@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Create an isolated git worktree for parallel AI agent work without file conflicts.
+# Usage: dev-wt <branch> [claude|agy|none]
+
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+  echo "Usage: dev-wt <branch> [claude|agy|none]" >&2
+  exit 1
+fi
+
+BRANCH="$1"
+AGENT="${2:-claude}"
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+  echo "dev-wt: not inside a git repository" >&2
+  exit 1
+}
+
+REPO="$(basename "$ROOT")"
+SAFE_BRANCH="$(printf '%s' "$BRANCH" | tr '/ ' '--')"
+DEST="$(dirname "$ROOT")/${REPO}-${SAFE_BRANCH}"
+
+if [[ ! -d "$DEST" ]]; then
+  if git show-ref --verify --quiet "refs/heads/$BRANCH"; then
+    git worktree add "$DEST" "$BRANCH"
+  else
+    git worktree add -b "$BRANCH" "$DEST"
+  fi
+fi
+
+echo "Worktree ready: $DEST"
+if [[ "$AGENT" != "none" ]]; then
+  exec dev-tmux "$DEST" "$AGENT"
+fi

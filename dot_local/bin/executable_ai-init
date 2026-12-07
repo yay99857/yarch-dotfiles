@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Scaffold vendor-neutral AI context files in the current repository:
+#   AGENTS.md         (short rules — read by agy, Codex, OpenCode, etc.)
+#   CLAUDE.md         (@AGENTS.md — single source of truth for Claude Code)
+#   docs/ARCHITECTURE.md
+#   docs/DECISIONS.md
+# Never overwrites existing files.
+
+set -euo pipefail
+
+DIR="${1:-$PWD}"
+cd "$DIR"
+
+create_if_missing() {
+  local path="$1"
+  if [[ -e "$path" ]]; then
+    echo "skip (exists): $path"
+    return 0
+  fi
+  mkdir -p "$(dirname "$path")"
+  cat > "$path"
+  echo "created: $path"
+}
+
+create_if_missing "AGENTS.md" <<'EOF'
+# Project Rules (AGENTS.md)
+
+Keep this file short (50–150 lines). Put long guides in `docs/` or `.agents/skills/`.
+
+## Stack & Versions
+- Language / Runtime: <fill in>
+- Framework / Loader: <fill in>
+
+## Commands
+- Build: `<fill in>`
+- Test (single target): `<fill in>`
+- Lint / Format: `<fill in>`
+
+## Rules
+- Plan before editing when a change touches multiple files or architecture.
+- Keep diffs small and focused; do not refactor unrelated code.
+- Always run the narrowest relevant build/test command after edits.
+- Check `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before changing public APIs.
+
+## Known Pitfalls
+- <Add recurring traps here so agents stop repeating them>
+EOF
+
+create_if_missing "CLAUDE.md" <<'EOF'
+@AGENTS.md
+EOF
+
+create_if_missing "docs/ARCHITECTURE.md" <<'EOF'
+# Architecture
+
+High-level map of modules, key entry points, and data/control flow.
+EOF
+
+create_if_missing "docs/DECISIONS.md" <<'EOF'
+# Technical Decisions
+
+Record non-obvious architectural choices and their trade-offs here.
+EOF

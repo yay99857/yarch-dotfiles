@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Fuzzy project & tmux session switcher (powered by fd + fzf + Yarch colors)
+
+set -euo pipefail
+
+FZF_THEME="$HOME/.local/state/yarch/fzf/colors.sh"
+if [[ -f "$FZF_THEME" ]]; then
+  # shellcheck disable=SC1090
+  source "$FZF_THEME"
+fi
+
+SEARCH_DIRS=(
+  "$HOME/www"
+  "$HOME/minecraft-repos"
+)
+if [[ -n "${DEV_PROJECT_DIRS:-}" ]]; then
+  IFS=':' read -r -a SEARCH_DIRS <<< "$DEV_PROJECT_DIRS"
+fi
+
+collect_items() {
+  if command -v tmux >/dev/null 2>&1 && tmux list-sessions >/dev/null 2>&1; then
+    tmux list-sessions -F "[tmux] #{session_name}	#{session_path}"
+  fi
+  if [[ -d "$HOME/.local/share/chezmoi" ]]; then
+    printf "[dir]  chezmoi (yarch-dotfiles)\t%s\n" "$HOME/.local/share/chezmoi"
+  fi
+  for base in "${SEARCH_DIRS[@]}"; do
+    [[ -d "$base" ]] || continue
+    fd --type d --max-depth 1 --min-depth 1 . "$base" 2>/dev/null | sort | while read -r d; do
+      d="${d%/}"
+      printf "[dir]  %s/%s\t%s\n" "$(basename "$base")" "$(basename "$d")" "$d"
+    done
+  done
+}
+
+COLOR_ARG=()
+if [[ -n "${YARCH_FZF_COLORS:-}" ]]; then
+  COLOR_ARG=(--color="$YARCH_FZF_COLORS")
+fi
+
+SELECTED="$(
+  collect_items | fzf \
+    --delimiter=$'\t' \
+    --with-nth=1 \
+    --layout=reverse \
+    --border=rounded \
+    --prompt="project ▸ " \
+    --header="Enter: open in tmux (claude) │ Ctrl-A: open with agy" \
+    --expect=ctrl-a \
+    "${COLOR_ARG[@]}"
+)" || exit 0
+
+KEY="$(printf '%s\n' "$SELECTED" | sed -n '1p')"
+LINE="$(printf '%s\n' "$SELECTED" | sed -n '2p')"
+[[ -n "$LINE" ]] || exit 0
+
+LABEL="$(printf '%s' "$LINE" | cut -f1)"
+TARGET_DIR="$(printf '%s' "$LINE" | cut -f2)"
+AGENT="claude"
+[[ "$KEY" == "ctrl-a" ]] && AGENT="agy"
+
+if [[ "$LABEL" == "[tmux] "* ]]; then
+  SESS="${LABEL#\[tmux\] }"
+  if [[ -n "${TMUX:-}" ]]; then
+    exec tmux switch-client -t "=$SESS"
+  else
+    exec tmux attach-session -t "=$SESS"
+  fi
+else
+  exec dev-tmux "$TARGET_DIR" "$AGENT"
+fi

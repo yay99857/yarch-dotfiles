@@ -1,0 +1,6 @@
+.DS_Store
+*.swp
+*.swo
+dot_config/tmux/tmux.local.conf
+dot_config/nvim/lua/config/local.lua
+dot_config/nvim/lazy-lock.json

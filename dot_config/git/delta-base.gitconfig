@@ -1,0 +1,26 @@
+# ============================================================================
+# delta-base.gitconfig — Shared git-delta settings
+# Included from ~/.gitconfig alongside ~/.local/state/yarch/delta/theme.gitconfig
+# ============================================================================
+
+[core]
+	pager = /usr/bin/delta
+
+[interactive]
+	diffFilter = /usr/bin/delta --color-only
+
+[delta]
+	navigate = true
+	line-numbers = true
+	hyperlinks = true
+	tabs = 4
+	side-by-side = false
+	keep-plus-minus-markers = false
+	true-color = always
+
+[merge]
+	conflictStyle = zdiff3
+
+[diff]
+	colorMoved = default
+	algorithm = histogram

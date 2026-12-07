@@ -1,0 +1,8 @@
+-- Personal Neovim overrides (untracked).
+-- Copy to: ~/.config/nvim/lua/config/local.lua
+--
+-- Examples:
+--   vim.g.have_nerd_font = true
+--   vim.g.autoformat = true
+--   vim.opt.tabstop = 4
+--   vim.opt.shiftwidth = 4
