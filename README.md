@@ -12,13 +12,13 @@ Includes a full development environment synced **live** with all 18 **Yarch them
 During the **Yarch Installer**, when prompted for a dotfiles repository URL, enter:
 
 ```text
-https://github.com/yay99857/yarch-dotfiles
+https://github.com/senna1147/yarch-dotfiles
 ```
 
 Or apply on any existing Yarch machine:
 
 ```bash
-yarch dotfiles https://github.com/yay99857/yarch-dotfiles
+yarch dotfiles https://github.com/senna1147/yarch-dotfiles
 ```
 
 To pull updates later:
